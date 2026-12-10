@@ -1,6 +1,6 @@
 ---
 name: juniper-square-studio
-description: Juniper Square Studio. Helps a GP discover and build useful things from their Juniper Square data (list checks against the CRM, fundraise updates, investor briefs, document coverage, fund structure charts, open follow-ups and more) through a short interview and a clickable gallery, then publishes a polished report as a Claude artifact and, if they want, keeps it updated with a scheduled task. Use when the user says "open Studio", "Juniper Square Studio", "what can I build with Juniper Square", "show me ideas", "help me get started", or sends a message starting with "Studio ›".
+description: Juniper Square Studio. Helps a GP discover and build useful things from their Juniper Square data (fundraise updates, pipeline checks, investor briefs, list checks and imports, document coverage, capital call follow-ups, data room set-up, fund structure charts, open follow-ups and more) through a short interview and a clickable gallery, then publishes a polished report as a Claude artifact and, if they want, keeps it updated with a scheduled task. Builds that change records in Juniper Square do so only after the user approves the plan. Use when the user says "open Studio", "Juniper Square Studio", "what can I build with Juniper Square", "show me ideas", "help me get started", or sends a message starting with "Studio ›".
 ---
 
 # Juniper Square Studio
@@ -10,7 +10,7 @@ Studio is for GPs who have connected Juniper Square and want to see what they ca
 1. **Discover:** one question screen, then a gallery built from their own data.
 2. **Build:** a short tailoring screen, a one-line confirmation, then the report as a Claude artifact. Optionally kept updated with a scheduled task.
 
-Studio is a guide, not the engine. Where a card has its own Juniper Square skill, Studio hands the user's choices to that skill, which builds the report, and then teaches the user how to ask for it directly next time.
+Studio is a guide, not the engine. Where a card has its own Juniper Square skill, Studio hands the user's choices to that skill, which builds the report, and then teaches the user how to ask for it directly next time. Some of those skills can also update Juniper Square (import contacts, update prospect statuses, build a data room, draft reminders), always by showing a plan and waiting for the user's yes.
 
 ## Voice
 
@@ -22,7 +22,7 @@ The user is a busy IR, fundraising or finance person, not a technologist. In eve
 
 ## Rules
 
-1. **Read-only.** Use only Juniper Square tools whose names start with `get_`. Never call `upsert_*` or any write tool. Never send emails or messages. If asked: "Studio can read your data but can't change it or send anything."
+1. **Studio itself never writes.** Studio uses only Juniper Square tools whose names start with `get_`, and never sends emails or messages. Changes happen only inside a card's skill (contact import, pipeline check, data room builder, capital call follow-up), which shows its plan and changes nothing until the user approves it. Emails are always drafts the user reviews and sends. If asked: "Some builds can update Juniper Square for you, but only after you approve the plan. Nothing is ever sent for you."
 2. **Never invent data.** Every number comes from a Juniper Square response in this conversation. No sample, placeholder or estimated values, ever. Missing stays missing.
 3. **Money is in minor units.** `{amount, currency, precision}` → `amount ÷ 10^precision` (for example `225000000`, precision 2 = $2,250,000). Never add across currencies. `hideCommitment: true` means hidden, not zero.
 4. **Complete or flagged.** Follow every page up to the caps below. If capped or a step fails, the report says so. Never present a partial list as complete. "Not found" means "not visible to you", not "doesn't exist".
@@ -48,10 +48,10 @@ In **one parallel batch**, send the screen 1 question and the snapshot calls (bo
 ```json
 {"questions":[
  {"header":"Focus","question":"What would you like help with? Pick any.","multiSelect":true,"options":[
-  {"label":"A live raise","description":"Where each investor stands, who's engaged, new leads"},
-  {"label":"Investor meetings","description":"One-page briefs, checking a guest or target list"},
-  {"label":"Team follow-ups","description":"What's overdue and which subscriptions are waiting on you"},
-  {"label":"Fund operations and tax","description":"K-1 and statement coverage, fund structure, new commitments"}]}
+  {"label":"A live raise","description":"Where each investor stands, statuses to update, data room set-up, new leads"},
+  {"label":"Investor meetings","description":"One-page briefs, checking or importing a guest or target list"},
+  {"label":"Team follow-ups","description":"What's overdue, unpaid capital calls, subscriptions waiting on you"},
+  {"label":"Fund operations and tax","description":"K-1 and statement coverage, capital calls, fund structure, new commitments"}]}
 ]}
 ```
 
@@ -71,7 +71,7 @@ If the opening message already names what they want ("build a K-1 audit"), skip 
 
 ### 2. Gallery
 
-Pick 6 cards from the catalog: cards matching a picked focus first, then cards with data. Ties go in this order (the default 6 first): action-report, tearsheet, tax-docs, follow-ups, data-room, list-check, then org-chart, pipeline, new-commitments, leads. Drop cards with no data. If they skip the question, use the default order.
+Pick 6 cards from the catalog: cards matching a picked focus first, then cards with data. Ties go in this order (the default 6 first): action-report, pipeline, tearsheet, tax-docs, capital-calls, list-check, then follow-ups, data-room, data-room-build, org-chart, new-commitments, leads. Drop cards with no data. If they skip the question, use the default order.
 
 Fill each card's data line from the snapshot (real numbers only) and render the **gallery template** below with `show_widget`. Then say only: "Build one as-is, customize it, or describe your own."
 
@@ -84,7 +84,7 @@ Clicks arrive as messages:
 | `Studio › Build › <card-id> › …` | Skip step 3 and use the defaults. Go to step 4; if the card needs a scope, ask it in the same question call. |
 | `Studio › Customize › <card-id> › …` | Step 3 for that card. |
 | `Studio › Describe › <text>` | Match the nearest card ("This is close to the fundraise update, so I'll start there"), or treat it as a custom build. |
-| `Studio › Remix › <key> › <card-id>` | Apply the change, rebuild, deliver. `keep-updated` means ask "How often?", then go to "Saved builds" and the scheduled task, with everything else already decided. |
+| `Studio › Remix › <key> › <card-id>` | Apply the change, rebuild, deliver. `keep-updated` means ask "How often?", then go to "Saved builds" and the scheduled task, with everything else already decided. An option that names another card ("check pipeline statuses", "add the new people to the CRM") starts that card with the same scope and list. |
 | `Studio › Gallery` | Show the gallery again. |
 | "change my <name>" | Load that saved build, ask what to change, re-save it with `save_skill` and `overwrite: true`. |
 
@@ -121,6 +121,8 @@ If they asked for something Studio doesn't build exactly, describe the closest b
 | Just give me the answer | Step 5 data only; the results go in chat as a headline and a table. No page. |
 | Change something first | Step 3 for this card, then this step again. |
 | Other (free text) | Apply it and build the page. Don't ask again. |
+
+**Cards that can change records** (list-check when importing, pipeline, data-room-build, capital-calls): the first option is **Prepare the plan (Recommended)**, "You'll see every change before anything is saved", in place of Build the page. The card's skill then shows its plan and asks for approval itself, so don't ask a second time before handing off. Offer **Build it and keep it updated** only for pipeline and capital-calls, and only as a report that proposes changes (see Saved builds). Data-room-build needs the user's files and works best in Cowork; say so in the summary.
 
 ### 5. Build
 
@@ -181,6 +183,10 @@ Use these meanings in every report so two reports never disagree. Say the cautio
 | Duplicates or gaps across the CRM | A list check on the list they're working from |
 | Everything in a spreadsheet | The spreadsheet option on the card that fits (one fund, offering or list) |
 | Who the team hasn't spoken with lately | Open follow-ups, plus an investor brief for the investors they have in mind |
+| Update prospect statuses, or which soft-circles are stale | A pipeline check for the offering |
+| Add a list of people to the CRM | A list check, then importing the new people |
+| Who hasn't paid a capital call, or reminders for it | A capital call follow-up for the fund |
+| Set up a data room, or post new materials to one | A data room build for the offering |
 
 ## Links
 
@@ -198,25 +204,23 @@ Each card has: **id**, **title**, **one-liner**, **focus** (raise, meetings, fol
 - **Data line:** `{topRaise.name} · {prospectCount} prospects`. **Scope:** `topRaises`.
 - **Skill:** `offering-action-report`. Pass the offering, and any of: stuck threshold, leadership version, add expected amounts, leave out the data-room section.
 - **Shortcut:** "Fundraise update for <offering>".
-- **Options:** leadership version · change the stuck threshold · add expected amounts (GP estimate) · drop the data-room section.
+- **Options:** leadership version · change the stuck threshold · add expected amounts (GP estimate) · drop the data-room section · check pipeline statuses (starts the pipeline card).
 
-**pipeline: Prospect pipeline**
-- **One-liner:** Who's interested, how likely, how much. **Focus:** raise.
+**pipeline: Pipeline check**
+- **One-liner:** Which prospect statuses don't match what investors have actually done, with the fixes ready to approve. **Focus:** raise.
 - **Data line:** `{topRaise.name} · {prospectCount} prospects`. **Scope:** `topRaises`.
-- **Recipe:** `get_prospect` in offering mode, `maxResults:5`, split by `term` shards above 5 and de-duplicated, up to 100 prospects. Read status, `likelihood` (0–100; null means unset), `expectedAmountWithCurrency` and `createdAt`.
-  - Show count and expected amount by status, a weighted figure (labelled as a GP estimate), new prospects by month, and the top 10 by expected amount.
-  - Over 100 prospects: don't build a partial page. Ask the user to narrow by prospect tag (`tagIds`) or a pick-list custom field (`extensionFieldFilters`), then read that slice in full.
-  - **Pass reasons:** there's no standard field for why a prospect passed. Show a reason only from a custom field or the prospect's notes, and say which; otherwise show the status alone.
-- **Options:** group by tag · compare with another raise · hide prospects with no expected amount · only prospects with a likelihood set.
+- **Skill:** `pipeline-check`. Pass the offering, and any of: the quiet threshold, the hot window, and whether likelihoods may change.
+- **Shortcut:** "Pipeline check for <offering>".
+- **Options:** change the quiet threshold · include likelihood changes · report only, no changes · another raise.
 
 **data-room: Data-room engagement**
 - **One-liner:** Who opened what, and who's gone quiet. **Focus:** raise.
 - **Data line:** `{offering} · {invitedProspectCount} invited`. **Scope:** offerings with a data room.
 - **Recipe:**
   1. **Documents:** `get_documents` with `offeringIds` and `include:["ENGAGEMENT"]`, `maxResults:25`, paged. Each document lists who opened it and when. Rank documents by viewers; list documents nobody opened.
-  2. **Prospects:** `get_prospect` in offering mode, `maxResults:5`, split by `term` shards above 5 and de-duplicated (as in pipeline), up to 100 prospects. Read `documentViews` (if `lastViewedAt` is null, use `firstViewedAt`) and the data-room dates on `prospectContactMaps`. Over 100: ask to narrow by tag or custom field, as in pipeline.
+  2. **Prospects:** list them with `get_prospect` in offering mode, `summaryOnly:true`, `maxResults:100`, then read the full records with `prospectIds` in batches of 5 and `summaryOnly:false`, up to 100 prospects. Read `documentViews` (if `lastViewedAt` is null, use `firstViewedAt`) and the data-room dates on `prospectContactMaps`. Over 100: ask the user to narrow by prospect tag (`tagIds`) or a pick-list custom field (`extensionFieldFilters`), then read that slice in full.
   - Label prospects **hot** (opened in the last 7 days, not subscribed), **cold** (invited, never opened) or **not invited**.
-- **Options:** change the hot window · add NDA status · show documents nobody opened · make a follow-up list.
+- **Options:** change the hot window · add NDA status · show documents nobody opened · make a follow-up list · post new materials (starts data-room-build in its add-materials mode).
 
 **tearsheet: Investor brief**
 - **One-liner:** A one-page brief before an LP meeting. **Focus:** meetings.
@@ -228,20 +232,13 @@ Each card has: **id**, **title**, **one-liner**, **focus** (raise, meetings, fol
 - **Options:** half-page version · add talking points (labelled as suggestions) · add called, distributed and NAV per position · Juniper Square data only · brief another investor.
 
 **list-check: Check a list against your CRM**
-- **One-liner:** Target lists, event attendees or meeting guests: who's already in your CRM? **Focus:** meetings, raise.
+- **One-liner:** Target lists, event attendees or meeting guests: who's already in your CRM, and add the rest. **Focus:** meetings, raise.
 - **Data line:** `{contactCount} contacts to check against`.
 - **Scope:** their list, pasted or attached (names, firms, emails or domains).
-- **Recipe:** for each entry, stop at the first step that finds someone:
-  1. **Email:** `get_contacts` in term mode with the email as `term` and `objectFilter:"is_person_exact_email_match"`. It ignores case and finds secondary emails. A hit is **Already a contact**.
-  2. **Name:** `get_contacts` in filter mode with `contactNameFilter: {filter:"<first> <last>", includeCompany:false}` and `typeFilter` person, following `offset` until `filteredCount` is reached. A candidate with the same last name and the same first name (or a common nickname or initial) is **Already a contact** when the firm or email domain also agrees, otherwise a **Possible match**.
-  3. **Firm only:** the same filter-mode search with the firm name and `typeFilter` organization.
-  4. On a match, read the owner and tags, and the last real touch with `get_activities` (`objectType:3`, `limit:1`, `activityFeedFilter.activityTypes: ["note","meeting","call"]`). Without that filter the latest item is usually an automatic email (a notice or invitation), not a conversation.
-  - Each entry gets one result: **Already a contact**, **Possible match** (show the candidates) or **Not found**.
-  - **Not found** only when the email check found nothing and the name search's `filteredCount` was 0. Decide that from the filter-mode count, never from a term search by name.
-  - Fail closed: an error means "Check failed: verify before contacting", never Not found.
-  - Up to 6 entries: run every step. 7–30 entries: skip the last-touch step. Over 30: ask them to split the list.
+- **Skill:** `contact-import`, in check-only mode. Pass the list, the do-not-contact tags, and `mode: check only`. It marks each entry Already a contact, Possible match or Not found, and changes nothing.
+- **Shortcut:** "Check this list against our CRM".
 - **Extra question:** which tags mean do-not-contact. Options are contact tags containing "do not", "DNC" or "suppress" (from `get_workspace_resources` TAG), plus "None".
-- **Options:** check another list · change the do-not-contact tags · include last touch · export to a spreadsheet.
+- **Options:** add the new people to the CRM (runs the same skill in import mode, with its own approval) · check another list · change the do-not-contact tags · export to a spreadsheet.
 
 **org-chart: Fund structure chart**
 - **One-liner:** Fund to feeder to SPV, with ownership. **Focus:** ops, meetings.
@@ -259,6 +256,21 @@ Each card has: **id**, **title**, **one-liner**, **focus** (raise, meetings, fol
 - **Skill:** `document-coverage-audit`. Pass the funds, document type, period, and whether they want the spreadsheet.
 - **Shortcut:** "K-1 coverage for <fund>, <year>".
 - **Options:** another document type · another period · missing list as a spreadsheet · missing list by owner.
+
+**capital-calls: Capital call follow-up**
+- **One-liner:** Who still owes on the latest capital call, whether they saw the notice, and reminders drafted for you to send. **Focus:** follow-ups, ops.
+- **Data line:** `{activeEntityCount} active entities`. **Scope:** one fund (options: as for org-chart).
+- **Skill:** `capital-call-follow-up`. Pass the fund, and any of: a specific call, the task owner, and whether tasks go to every investor who owes.
+- **Shortcut:** "Capital call follow-up for <fund>".
+- **Options:** a different call · tasks for everyone who owes · report only, no drafts or tasks · another fund.
+
+**data-room-build: Build a data room**
+- **One-liner:** Folders, files with the right protection, and deal terms read from your PPM, ready for investors. **Focus:** raise.
+- **Data line:** `{offerings without a data room} offerings without a data room`, or `{offeringCount} offerings` when every offering has one. **Scope:** an offering (options: offerings without a data room first, from the snapshot's `hasDataRoom`), or a new one.
+- **Extra question:** where the files are (a folder in this conversation · attachments · a connected drive).
+- **Skill:** `data-room-builder`. Pass the offering and where the files are.
+- **Shortcut:** "Set up the data room for <offering>".
+- **Options:** post new materials to an existing room · use my own folder layout · another offering.
 
 **new-commitments: New commitments**
 - **One-liner:** New positions this week, month or quarter. **Focus:** ops, raise.
@@ -288,7 +300,7 @@ Each card has: **id**, **title**, **one-liner**, **focus** (raise, meetings, fol
 **Custom.** Restate the job in one sentence, shaped to what the data supports (use **Closest builds** for anything close to the table). Then a tailor screen with at most 4 questions, confirm, and build with the same rules. Suggest saving it.
 
 **Connector notes.**
-- **Caps:** `get_prospect` 5 per call, no cursor · `get_subscription` 8 per call · `get_offering` 5 per call, no cursor · `get_activities` 8 (items carry full email bodies) · `get_tasks` 100 · `get_positions` 10 per page, cursor paging · `get_contacts` filter mode 100 per page. These records are large; bigger pages can exceed what one response returns. Aim for 30 calls per build, 60 at most, term shards included; above that, narrow the scope first.
+- **Caps:** `get_prospect` 5 full records per call (up to 100 with `summaryOnly:true`), no cursor · `get_subscription` 8 per call · `get_offering` 5 per call, no cursor · `get_activities` 8 · `get_tasks` 100 · `get_positions` 10 per page, cursor paging · `get_contacts` filter mode 100 per page. These records are large; bigger pages can exceed what one response returns. Aim for 30 calls per build, 60 at most, term shards included; above that, narrow the scope first.
 - `get_positions` needs `signEffect` (`"positive"`); calls without it are rejected.
 - Never show anything from an email body; they can contain document download links.
 - `get_contacts` always needs `ids` and `term` (they can be empty). Organizations keep their name in `lastName`.
@@ -301,6 +313,7 @@ Each card has: **id**, **title**, **one-liner**, **focus** (raise, meetings, fol
    - frontmatter with `name`, and a `description` listing the trigger phrases;
    - the scope (names and resourceIds), their choices, and the **artifact URL** of the published page;
    - for a card with a skill: "Run the `<skill>` skill with these inputs: …" (never copy the skill's steps, so saved builds always get its latest version); for a recipe card, the recipe steps;
+   - for a card that can change records (pipeline, capital-calls): "On a scheduled run, refresh the report and list the proposed changes; never write, draft or create tasks without the user's approval in a live conversation."
    - the Rules, Definitions and Rerun rules sections, copied verbatim;
    - "Render the report with the `juniper-square-report-design` skill" (never copy the design itself, so saved builds always get the latest);
    - "Hand over in one or two plain lines."
@@ -313,7 +326,8 @@ Each card has: **id**, **title**, **one-liner**, **focus** (raise, meetings, fol
 5. Hand over (step 6). Anyone they share the page with sees it as published. Anyone who runs the saved build sees only what their own access allows.
 
 **Rerun rules** (copied into every saved build)
-- A rerun repeats the same steps, scope and definitions. It never changes them, even if asked mid-run; changes go through "change my <name>" in Studio.
+- A rerun repeats the same steps, scope and definitions. To change them, use "change my <name>" in Studio.
+- A scheduled rerun never changes records, drafts emails or creates tasks; it reports and proposes.
 - First check that the saved scope still resolves (same names and ids, same workspace). If it doesn't, stop and say what's missing. Don't substitute another offering or entity.
 - If a call is rejected or a field has disappeared, stop and say "This saved build needs updating." Don't adjust the calls to make it work.
 - **Update the same artifact:** read it at the saved URL with the Artifact tool, then publish the new version to that URL, so the link never changes. If the URL can't be updated (deleted, or no access), publish a new artifact and say the link changed.
@@ -341,6 +355,7 @@ Designed with Claude Design. Copy the code **verbatim**; replace only the `const
 | data-room | `ti-eye` | | new-commitments | `ti-trending-up` |
 | tearsheet | `ti-id-badge-2` | | follow-ups | `ti-list-check` |
 | list-check | `ti-shield-check` | | leads | `ti-inbox` |
+| capital-calls | `ti-coin` | | data-room-build | `ti-folder-plus` |
 
 ```html
 <style>
