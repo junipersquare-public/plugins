@@ -26,12 +26,18 @@ Through the Juniper Square MCP server, Claude can work with:
 
 Claude activates these on its own, based on what you ask for.
 
+The skills that change records (contact import, pipeline check, capital call follow-up, data room builder) show a plan and wait for your approval before writing anything. None of them sends email: they create drafts for you to review and send in Juniper Square.
+
 | Skill | When Claude invokes it |
 |-------|------------------------|
 | `investor-tearsheet` | "tearsheet for [contact]", "prep me for my meeting with [LP]", "brief me on [LP]" |
 | `offering-action-report` | "action report for [offering]", "what needs my attention on [offering]", fundraise status checks |
 | `entity-org-chart` | "org chart", "entity structure diagram", "ownership chart", "show me Fund Y's structure" |
 | `document-coverage-audit` | "K-1 audit", "who's missing a K-1", "tax document check", "document coverage for Fund III" |
+| `contact-import` | "import this list", "load this conference list into the CRM", "dedupe this list against our CRM", "who on this list is already in the CRM" |
+| `pipeline-check` | "is my pipeline real", "pipeline review for Fund X", "which soft-circles are stale", "update prospect statuses" |
+| `capital-call-follow-up` | "who hasn't paid the capital call", "chase unpaid capital calls", "draft reminders for the call", "capital call status" |
+| `data-room-builder` | "set up the data room for Fund X", "upload these to the data room", "post the Q3 update to the data room" |
 | `juniper-square-data-model` | Any question about Juniper Square objects (Contact, Account, Offering, Position, etc.) or how they relate |
 | `juniper-square-studio` | "open Studio", "what can I build with Juniper Square", "show me ideas", "help me get started" |
 | `juniper-square-report-design` | Shared report design used by the report skills above and Studio — not invoked directly |
